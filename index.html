@@ -198,7 +198,7 @@
                 <!-- ОСОБЛИВІ УМОВИ ЛИШЕ ДЛЯ КАРТОК -->
                 <div id="card-special-rules" class="bg-zinc-950/70 p-3 rounded-xl border border-zinc-800/80 space-y-2.5">
                     <label class="flex items-center justify-between cursor-pointer text-xs text-zinc-200">
-                        <span><i class="fa-solid fa-coins text-amber-400 mr-1.5"></i> Округлення залишку до 10</span>
+                        <span><i class="fa-solid fa-coins text-amber-400 mr-1.5"></i> Округлення залишку вниз до 10</span>
                         <input type="checkbox" id="new-acc-round-enabled" onchange="toggleRoundTargetSelect()" class="accent-emerald-500 w-4 h-4 rounded">
                     </label>
 
@@ -306,14 +306,25 @@
         let auditAccId = null;
 
         window.onload = function() {
+            const defaultTarget = state.accounts.find(a => a.id === 'piggy' || a.type === 'piggy');
+
             state.accounts.forEach(acc => {
                 if (!acc.currency) acc.currency = '₴';
-                if (acc.type === 'card' && acc.roundEnabled === undefined) {
-                    acc.roundEnabled = true;
-                    acc.roundStep = 10;
-                    acc.roundTargetId = 'piggy';
+                acc.balance = Number(acc.balance) || 0;
+
+                // Гарантуємо активну політику округлення для базової Картки та міграцію старих станів
+                if (acc.id === 'card') {
+                    acc.type = 'card';
+                    if (acc.roundEnabled === undefined || acc.roundEnabled === null) {
+                        acc.roundEnabled = true;
+                    }
+                    if (!acc.roundStep) acc.roundStep = 10;
+                    if (!acc.roundTargetId && defaultTarget) acc.roundTargetId = defaultTarget.id;
+                } else if (acc.type === 'card' && acc.roundEnabled === undefined) {
+                    acc.roundEnabled = false;
                 }
             });
+
             if (!state.debts) state.debts = [];
             state.debts.forEach((d, idx) => {
                 if (!d.id) d.id = 'debt_legacy_' + idx;
@@ -322,7 +333,7 @@
             currentTx.sourceAcc = state.accounts[0]?.id || null;
 
             buildEmojiPickers();
-            updateUI();
+            saveState();
             setTxType('expense');
         };
 
@@ -471,6 +482,20 @@
             presetList.children[10]?.classList.replace('border-zinc-800', 'border-yellow-500');
         }
 
+        function toggleAccountRounding(accId) {
+            const acc = state.accounts.find(a => a.id === accId);
+            if (!acc || acc.type !== 'card') return;
+            acc.roundEnabled = !acc.roundEnabled;
+            if (acc.roundEnabled) {
+                acc.roundStep = 10;
+                if (!acc.roundTargetId) {
+                    const target = state.accounts.find(a => a.id === 'piggy' || a.type === 'piggy');
+                    if (target) acc.roundTargetId = target.id;
+                }
+            }
+            saveState();
+        }
+
         function renderAccounts() {
             const list = document.getElementById('accounts-list');
             list.innerHTML = '';
@@ -481,9 +506,12 @@
                 const cur = acc.currency || '₴';
                 currencyTotals[cur] = (currencyTotals[cur] || 0) + acc.balance;
 
-                const roundBadge = (acc.type === 'card' && acc.roundEnabled)
-                    ? `<span class="text-[9px] text-amber-400/90 block mt-0.5">↻ баланс до ${acc.roundStep || 10}</span>`
-                    : '';
+                let roundBadge = '';
+                if (acc.type === 'card') {
+                    roundBadge = acc.roundEnabled
+                        ? `<button type="button" onclick="toggleAccountRounding('${acc.id}')" class="text-[9px] text-amber-400 hover:text-amber-300 block mx-auto mt-1 bg-amber-950/30 px-2 py-0.5 rounded-full border border-amber-800/40" title="Натисніть, щоб вимкнути">↻ вниз до ${acc.roundStep || 10}</button>`
+                        : `<button type="button" onclick="toggleAccountRounding('${acc.id}')" class="text-[9px] text-zinc-500 hover:text-zinc-300 block mx-auto mt-1" title="Натисніть, щоб увімкнути">+ округлення</button>`;
+                }
 
                 const card = document.createElement('div');
                 card.className = "bg-zinc-950/60 p-3 rounded-2xl border border-zinc-800/80 text-center relative flex flex-col justify-between";
@@ -496,7 +524,7 @@
                     <div class="flex justify-center items-center gap-2 mt-2 pt-2 border-t border-zinc-900">
                         <button onclick="openAuditModal('${acc.id}')" class="text-zinc-500 hover:text-emerald-400 text-[11px]" title="Коригувати баланс"><i class="fa-solid fa-pen-to-square"></i> Ревізія</button>
                         ${['card', 'cash', 'piggy'].includes(acc.id) ? '' : `
-                            <button onclick="deleteAccount('\${acc.id}')" class="text-zinc-600 hover:text-red-500 text-[11px]" title="Видалити"><i class="fa-solid fa-trash"></i></button>
+                            <button onclick="deleteAccount('${acc.id}')" class="text-zinc-600 hover:text-red-500 text-[11px]" title="Видалити"><i class="fa-solid fa-trash"></i></button>
                         `}
                     </div>
                 `;
@@ -685,3 +713,444 @@
             const currency = currencySelect.value;
 
             if (!name) {
+                alert('Вкажіть назву нового місця збереження!');
+                return;
+            }
+
+            const roundEnabled = tempNewAccType === 'card' && document.getElementById('new-acc-round-enabled').checked;
+            const roundStep = roundEnabled ? 10 : 0;
+            const roundTargetId = roundEnabled ? (document.getElementById('new-acc-round-target').value || null) : null;
+
+            const id = 'acc_' + Date.now();
+            state.accounts.push({
+                id: id,
+                label: name,
+                balance: balance,
+                currency: currency,
+                type: tempNewAccType,
+                icon: tempSelectedAccIcon,
+                roundEnabled: roundEnabled,
+                roundStep: roundStep,
+                roundTargetId: roundTargetId
+            });
+
+            if (balance > 0) {
+                const dateStr = new Date().toLocaleDateString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+                state.history.unshift({
+                    type: 'income',
+                    amount: balance,
+                    account: id,
+                    comment: `🏦 Створення рахунку "${name}" з початковим балансом`,
+                    date: dateStr
+                });
+            }
+
+            nameInput.value = '';
+            balanceInput.value = '';
+            closeAccountModal();
+            saveState();
+        }
+
+        function deleteAccount(id) {
+            if (confirm('Ви впевнені, що хочете видалити цей рахунок? Залишок коштів буде втрачено.')) {
+                state.accounts = state.accounts.filter(a => a.id !== id);
+                if (currentTx.sourceAcc === id) {
+                    currentTx.sourceAcc = state.accounts[0]?.id || null;
+                }
+                saveState();
+            }
+        }
+
+        function togglePresetEditMode() {
+            presetEditMode = !presetEditMode;
+            const btn = document.getElementById('btn-edit-presets');
+            const creator = document.getElementById('preset-creator-block');
+            
+            if (presetEditMode) {
+                btn.className = "text-yellow-500 hover:text-yellow-400 transition scale-110";
+                creator.classList.remove('hidden');
+            } else {
+                btn.className = "text-zinc-500 hover:text-white transition";
+                creator.classList.add('hidden');
+            }
+            renderPresets();
+        }
+
+        function createNewPreset() {
+            const labelInput = document.getElementById('new-preset-label');
+            const amountInput = document.getElementById('new-preset-amount');
+            const label = labelInput.value.trim();
+            const amount = parseFloat(amountInput.value);
+
+            if (!label || isNaN(amount) || amount <= 0) {
+                alert('Введіть назву та коректну суму пресету!');
+                return;
+            }
+
+            state.presets.push({
+                id: Date.now(),
+                label: `${tempSelectedPresetIcon} ${label}`,
+                amount: amount
+            });
+
+            labelInput.value = '';
+            amountInput.value = '';
+            togglePresetEditMode();
+            saveState();
+        }
+
+        function deletePreset(id) {
+            state.presets = state.presets.filter(p => p.id !== id);
+            saveState();
+        }
+
+        function selectPresetToForm(p) {
+            document.getElementById('tx-amount').value = p.amount;
+            document.getElementById('tx-comment').value = p.label;
+            setTxType('expense');
+            document.getElementById('transaction-section').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function setTxType(type) {
+            currentTx.type = type;
+            ['income', 'expense', 'transfer'].forEach(t => {
+                const btn = document.getElementById(`btn-type-${t}`);
+                if (t === type) {
+                    btn.className = "py-2 rounded-xl text-xs font-bold transition bg-emerald-600 text-white";
+                } else {
+                    btn.className = "py-2 rounded-xl text-xs font-bold transition bg-zinc-800 text-zinc-400";
+                }
+            });
+
+            const targetBlock = document.getElementById('target-acc-block');
+            const sourceLabel = document.getElementById('source-label');
+            const commentBlock = document.getElementById('comment-block');
+
+            if (type === 'transfer') {
+                targetBlock.classList.remove('hidden');
+                sourceLabel.innerText = 'Звідки переказуємо:';
+                commentBlock.classList.add('hidden');
+            } else {
+                targetBlock.classList.add('hidden');
+                sourceLabel.innerText = 'Рахунок:';
+                commentBlock.classList.remove('hidden');
+            }
+        }
+
+        // Округлення залишку рахунку В МЕНШУ сторону до 10 з переказом різниці у накопичення
+        function roundCardBalanceDownToTen(acc, dateStr, reasonPrefix = '↻ Округлення залишку') {
+            const isCardAccount = acc.type === 'card' || acc.id === 'card';
+            if (!isCardAccount || !acc.roundEnabled) return 0;
+
+            const step = acc.roundStep || 10;
+            const currentBalance = Number(acc.balance) || 0;
+            const roundedDown = Math.floor(currentBalance / step) * step;
+            const remainder = +(currentBalance - roundedDown).toFixed(2);
+
+            if (remainder <= 0) return 0;
+
+            const targetAcc = state.accounts.find(a => a.id === acc.roundTargetId)
+                || state.accounts.find(a => a.id === 'piggy' || a.type === 'piggy');
+
+            if (!targetAcc || targetAcc.id === acc.id) return 0;
+
+            acc.balance = +roundedDown.toFixed(2);
+            targetAcc.balance = +(Number(targetAcc.balance) + remainder).toFixed(2);
+
+            state.history.unshift({
+                type: 'transfer',
+                amount: remainder,
+                source: acc.label,
+                target: targetAcc.label,
+                comment: `${reasonPrefix}: ${acc.label} → ${targetAcc.label} (${remainder.toFixed(2)} ${acc.currency})`,
+                date: dateStr
+            });
+
+            return remainder;
+        }
+
+        function processTransaction() {
+            const amountInput = document.getElementById('tx-amount');
+            const commentInput = document.getElementById('tx-comment');
+            
+            const amount = parseFloat(amountInput.value);
+            if (isNaN(amount) || amount <= 0) {
+                alert('Введіть коректну суму операції!');
+                return;
+            }
+
+            if (!currentTx.sourceAcc) {
+                alert('Оберіть рахунок!');
+                return;
+            }
+
+            const srcAcc = state.accounts.find(a => a.id === currentTx.sourceAcc);
+            if (!srcAcc) return;
+
+            const dateStr = new Date().toLocaleDateString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+
+            if (currentTx.type === 'expense') {
+                if (srcAcc.balance < amount) {
+                    alert('Недостатньо коштів на рахунку!');
+                    return;
+                }
+                srcAcc.balance = +(srcAcc.balance - amount).toFixed(2);
+                state.history.unshift({
+                    type: 'expense',
+                    amount: amount,
+                    account: srcAcc.id,
+                    comment: commentInput.value.trim() || 'Витрата',
+                    date: dateStr
+                });
+                roundCardBalanceDownToTen(srcAcc, dateStr);
+            } else if (currentTx.type === 'income') {
+                srcAcc.balance = +(srcAcc.balance + amount).toFixed(2);
+                state.history.unshift({
+                    type: 'income',
+                    amount: amount,
+                    account: srcAcc.id,
+                    comment: commentInput.value.trim() || 'Надходження',
+                    date: dateStr
+                });
+            } else if (currentTx.type === 'transfer') {
+                if (!currentTx.targetAcc) {
+                    alert('Оберіть рахунок для отримувача!');
+                    return;
+                }
+                if (currentTx.sourceAcc === currentTx.targetAcc) {
+                    alert('Неможливо здійснити переказ на той самий рахунок!');
+                    return;
+                }
+                const tgtAcc = state.accounts.find(a => a.id === currentTx.targetAcc);
+                if (!tgtAcc) return;
+
+                if (srcAcc.balance < amount) {
+                    alert('Недостатньо коштів для переказу!');
+                    return;
+                }
+
+                srcAcc.balance = +(srcAcc.balance - amount).toFixed(2);
+                tgtAcc.balance = +(tgtAcc.balance + amount).toFixed(2);
+
+                state.history.unshift({
+                    type: 'transfer',
+                    amount: amount,
+                    source: srcAcc.label,
+                    target: tgtAcc.label,
+                    comment: `Переказ з ${srcAcc.label} на ${tgtAcc.label}`,
+                    date: dateStr
+                });
+            }
+
+            amountInput.value = '';
+            commentInput.value = '';
+            saveState();
+        }
+
+        function renderHistory() {
+            const historyDiv = document.getElementById('tx-history');
+            historyDiv.innerHTML = '';
+
+            if (state.history.length === 0) {
+                historyDiv.innerHTML = '<p class="text-xs text-zinc-500 text-center py-4">Історія транзакцій порожня</p>';
+                return;
+            }
+
+            state.history.forEach((tx, index) => {
+                const item = document.createElement('div');
+                item.className = "bg-zinc-950/60 p-3 rounded-xl border border-zinc-800/60 flex justify-between items-center text-xs";
+                
+                let sign = '';
+                let colorClass = 'text-white';
+                if (tx.type === 'income') {
+                    sign = '+';
+                    colorClass = 'text-emerald-400 font-bold';
+                } else if (tx.type === 'expense') {
+                    sign = '-';
+                    colorClass = 'text-red-400 font-bold';
+                } else if (tx.type === 'transfer') {
+                    colorClass = 'text-blue-400 font-bold';
+                }
+
+                const acc = state.accounts.find(a => a.id === tx.account);
+                const accLabel = acc ? `${acc.icon} ${acc.label}` : '';
+
+                item.innerHTML = `
+                    <div>
+                        <div class="font-semibold text-zinc-200">${tx.comment}</div>
+                        <div class="text-[10px] text-zinc-500 mt-0.5">${tx.date} ${accLabel ? '• ' + accLabel : ''}</div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="${colorClass}">${sign}${tx.amount.toFixed(2)}</span>
+                        <button onclick="deleteTransaction(${index})" class="text-zinc-600 hover:text-red-400 text-[11px]" title="Видалити транзакцію"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                `;
+                historyDiv.appendChild(item);
+            });
+        }
+
+        function deleteTransaction(index) {
+            const tx = state.history[index];
+            if (!tx) return;
+
+            if (tx.type === 'expense') {
+                const acc = state.accounts.find(a => a.id === tx.account);
+                if (acc) acc.balance = +(acc.balance + tx.amount).toFixed(2);
+            } else if (tx.type === 'income') {
+                const acc = state.accounts.find(a => a.id === tx.account);
+                if (acc) acc.balance = +(acc.balance - tx.amount).toFixed(2);
+            } else if (tx.type === 'transfer') {
+                const src = state.accounts.find(a => a.label === tx.source);
+                const tgt = state.accounts.find(a => a.label === tx.target);
+                if (src) src.balance = +(src.balance + tx.amount).toFixed(2);
+                if (tgt) tgt.balance = +(tgt.balance - tx.amount).toFixed(2);
+            }
+
+            state.history.splice(index, 1);
+            saveState();
+        }
+
+        // БОРГИ
+        function openDebtModal() {
+            document.getElementById('debt-modal').classList.remove('hidden');
+        }
+
+        function closeDebtModal() {
+            document.getElementById('debt-modal').classList.add('hidden');
+        }
+
+        function setModalDebtDirection(dir) {
+            tempModalDebtDirection = dir;
+            const btnIOwe = document.getElementById('btn-modal-i-owe');
+            const btnOweMe = document.getElementById('btn-modal-owe-me');
+            if (dir === 'i_owe') {
+                btnIOwe.className = "py-2.5 rounded-xl text-xs font-bold bg-purple-900/40 text-white border border-purple-500 transition";
+                btnOweMe.className = "py-2.5 rounded-xl text-xs font-semibold bg-zinc-800 text-zinc-400 border border-transparent transition";
+            } else {
+                btnIOwe.className = "py-2.5 rounded-xl text-xs font-semibold bg-zinc-800 text-zinc-400 border border-transparent transition";
+                btnOweMe.className = "py-2.5 rounded-xl text-xs font-bold bg-purple-900/40 text-white border border-purple-500 transition";
+            }
+        }
+
+        function saveNewDebt() {
+            const personInput = document.getElementById('debt-modal-person');
+            const amountInput = document.getElementById('debt-modal-amount');
+            const person = personInput.value.trim();
+            const amount = parseFloat(amountInput.value);
+
+            if (!person || isNaN(amount) || amount <= 0) {
+                alert('Введіть ім\'я та суму боргу!');
+                return;
+            }
+
+            state.debts.push({
+                id: 'debt_' + Date.now(),
+                person: person,
+                amount: amount,
+                direction: tempModalDebtDirection
+            });
+
+            personInput.value = '';
+            amountInput.value = '';
+            closeDebtModal();
+            saveState();
+        }
+
+        function renderDebts() {
+            const list = document.getElementById('debts-list');
+            list.innerHTML = '';
+
+            if (!state.debts || state.debts.length === 0) {
+                list.innerHTML = '<p class="text-xs text-zinc-500 text-center py-2">Немає активних боргових записів</p>';
+                return;
+            }
+
+            state.debts.forEach((d, index) => {
+                const item = document.createElement('div');
+                const isIOwe = d.direction === 'i_owe';
+                item.className = `p-3 rounded-xl border flex justify-between items-center text-xs ${
+                    isIOwe ? 'bg-purple-950/20 border-purple-900/40' : 'bg-zinc-950/40 border-zinc-800'
+                }`;
+
+                const identifier = d.id || index;
+
+                item.innerHTML = `
+                    <div>
+                        <span class="text-[10px] uppercase font-bold block ${isIOwe ? 'text-purple-400' : 'text-sky-400'}">${isIOwe ? 'Я винен' : 'Мені винен'}</span>
+                        <span class="font-bold text-white text-sm">${d.person}</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="font-black text-sm text-white">${d.amount.toFixed(2)} ₴</span>
+                        <button type="button" onclick="deleteDebt('${identifier}')" class="text-zinc-400 hover:text-red-400 p-2 transition cursor-pointer" title="Видалити борг">
+                            <i class="fa-solid fa-trash pointer-events-none"></i>
+                        </button>
+                    </div>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function deleteDebt(id) {
+            if (confirm('Видалити цей борговий запис?')) {
+                state.debts = state.debts.filter((d, index) => String(d.id) !== String(id) && String(index) !== String(id));
+                saveState();
+            }
+        }
+
+        // ЗАКРИТТЯ ДНЯ З ОКРУГЛЕННЯМ ЗАЛИШКУ ВНИЗ ДО 10
+        function closeFinancialDay() {
+            const dateStr = new Date().toLocaleDateString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+            let totalMoved = 0;
+
+            state.accounts.forEach(acc => {
+                totalMoved = +(totalMoved + roundCardBalanceDownToTen(acc, dateStr, '🌙 Закриття дня')).toFixed(2);
+            });
+
+            saveState();
+            alert(totalMoved > 0
+                ? `Фінансовий день закрито! Округлено вниз та переведено на накопичення: ${totalMoved.toFixed(2)} ₴.`
+                : 'Фінансовий день успішно зафіксовано!'
+            );
+        }
+
+        function exportBackup() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state));
+            const dl = document.createElement('a');
+            dl.setAttribute("href", dataStr);
+            dl.setAttribute("download", `finlog_backup_${new Date().toISOString().slice(0,10)}.json`);
+            dl.click();
+        }
+
+        function importBackup() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json';
+            input.onchange = e => {
+                const file = e.target.files[0];
+                const reader = new FileReader();
+                reader.readAsText(file, 'UTF-8');
+                reader.onload = re => {
+                    try {
+                        const parsed = JSON.parse(re.target.result);
+                        if (parsed.accounts && parsed.history) {
+                            state = parsed;
+                            saveState();
+                            alert('Дані успішно імпортовано!');
+                        }
+                    } catch (err) {
+                        alert('Помилка при імпорті файлу.');
+                    }
+                }
+            }
+            input.click();
+        }
+
+        function clearAllData() {
+            if (confirm('Ви впевнені, що хочете скинути всі дані FinLog Pro?')) {
+                localStorage.removeItem('finlog_state');
+                location.reload();
+            }
+        }
+    </script>
+</body>
+</html>
