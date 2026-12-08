@@ -704,7 +704,6 @@
                 btnCard.className = "py-2 rounded-lg text-xs font-bold bg-zinc-800 text-zinc-400 transition";
             }
 
-            // Особливі умови округлення доступні лише для карткового рахунку
             const cardRules = document.getElementById('card-special-rules');
             if (type === 'card') {
                 cardRules.classList.remove('hidden');
@@ -865,7 +864,6 @@
             }
         }
 
-        // Округлення залишку КАРТКОВОГО рахунку В МЕНШУ сторону до 10 з переказом різниці у накопичення
         function roundCardBalanceDownToTen(acc, dateStr, reasonPrefix = '↻ Округлення залишку') {
             if (acc.type !== 'card' || !acc.roundEnabled) return 0;
 
