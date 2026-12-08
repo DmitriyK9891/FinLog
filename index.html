@@ -170,12 +170,12 @@
     <div id="account-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
         <div class="bg-zinc-900 border border-zinc-800 w-full max-w-sm rounded-2xl p-5 space-y-4">
             <div class="flex justify-between items-center border-b border-zinc-800 pb-2">
-                <h3 class="text-sm font-bold text-white uppercase tracking-wider">Нове місце збереження</h3>
+                <h3 class="text-sm font-bold text-white uppercase tracking-wider">Новий рахунок</h3>
                 <button onclick="closeAccountModal()" class="text-zinc-500 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
             
             <div class="space-y-3">
-                <input type="text" id="new-acc-name" placeholder="Назва (напр. Конверт, Монобанк)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl py-2 px-3 text-white text-sm focus:outline-none focus:border-emerald-500">
+                <input type="text" id="new-acc-name" placeholder="Назва (напр. Картка Привату, Готівка)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl py-2 px-3 text-white text-sm focus:outline-none focus:border-emerald-500">
                 
                 <div class="grid grid-cols-2 gap-2">
                     <input type="number" id="new-acc-balance" step="0.01" placeholder="Початковий баланс" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl py-2 px-3 text-white text-sm focus:outline-none">
@@ -187,15 +187,14 @@
                 </div>
                 
                 <div>
-                    <label class="text-[11px] text-zinc-500 block mb-1">Тип рахунку:</label>
-                    <div class="grid grid-cols-3 gap-2">
-                        <button type="button" onclick="setNewAccType('card')" id="btn-new-card" class="py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white">Картка</button>
-                        <button type="button" onclick="setNewAccType('cash')" id="btn-new-cash" class="py-1.5 rounded-lg text-xs font-bold bg-zinc-800 text-zinc-400">Готівка</button>
-                        <button type="button" onclick="setNewAccType('piggy')" id="btn-new-piggy" class="py-1.5 rounded-lg text-xs font-bold bg-zinc-800 text-zinc-400">Накопичення</button>
+                    <label class="text-[11px] text-zinc-500 block mb-1">Оберіть тип рахунку:</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="setNewAccType('card')" id="btn-new-card" class="py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white transition">Картковий рахунок</button>
+                        <button type="button" onclick="setNewAccType('cash')" id="btn-new-cash" class="py-2 rounded-lg text-xs font-bold bg-zinc-800 text-zinc-400 transition">Готівка</button>
                     </div>
                 </div>
 
-                <!-- ОСОБЛИВІ УМОВИ ЛИШЕ ДЛЯ КАРТОК -->
+                <!-- ОСОБЛИВІ УМОВИ ОКРУГЛЕННЯ ВИКЛЮЧНО ДЛЯ КАРТКОВИХ РАХУНКІВ -->
                 <div id="card-special-rules" class="bg-zinc-950/70 p-3 rounded-xl border border-zinc-800/80 space-y-2.5">
                     <label class="flex items-center justify-between cursor-pointer text-xs text-zinc-200">
                         <span><i class="fa-solid fa-coins text-amber-400 mr-1.5"></i> Округлення залишку вниз до 10</span>
@@ -204,7 +203,7 @@
 
                     <div id="round-options-box" class="hidden space-y-2 pt-1 border-t border-zinc-800/60">
                         <div>
-                            <span class="text-[10px] text-zinc-500 block mb-0.5">Куди переказувати різницю:</span>
+                            <span class="text-[10px] text-zinc-500 block mb-0.5">Рахунок накопичення (Скарбничка / Конверт):</span>
                             <select id="new-acc-round-target" class="w-full bg-zinc-900 border border-zinc-800 rounded-lg py-1.5 px-2 text-xs text-white focus:outline-none"></select>
                         </div>
                     </div>
@@ -312,7 +311,6 @@
                 if (!acc.currency) acc.currency = '₴';
                 acc.balance = Number(acc.balance) || 0;
 
-                // Гарантуємо активну політику округлення для базової Картки та міграцію старих станів
                 if (acc.id === 'card') {
                     acc.type = 'card';
                     if (acc.roundEnabled === undefined || acc.roundEnabled === null) {
@@ -322,6 +320,10 @@
                     if (!acc.roundTargetId && defaultTarget) acc.roundTargetId = defaultTarget.id;
                 } else if (acc.type === 'card' && acc.roundEnabled === undefined) {
                     acc.roundEnabled = false;
+                } else if (acc.type === 'cash') {
+                    acc.roundEnabled = false;
+                    acc.roundStep = 0;
+                    acc.roundTargetId = null;
                 }
             });
 
@@ -499,6 +501,10 @@
         function renderAccounts() {
             const list = document.getElementById('accounts-list');
             list.innerHTML = '';
+
+            if (!state.accounts || state.accounts.length === 0) {
+                list.innerHTML = '<p class="col-span-2 text-xs text-zinc-500 text-center py-3">Немає доданих рахунків</p>';
+            }
             
             const currencyTotals = {};
 
@@ -521,11 +527,9 @@
                         <span class="text-base font-bold text-white">${acc.balance.toFixed(2)}</span> <span class="text-xs text-zinc-400">${cur}</span>
                         ${roundBadge}
                     </div>
-                    <div class="flex justify-center items-center gap-2 mt-2 pt-2 border-t border-zinc-900">
-                        <button onclick="openAuditModal('${acc.id}')" class="text-zinc-500 hover:text-emerald-400 text-[11px]" title="Коригувати баланс"><i class="fa-solid fa-pen-to-square"></i> Ревізія</button>
-                        ${['card', 'cash', 'piggy'].includes(acc.id) ? '' : `
-                            <button onclick="deleteAccount('${acc.id}')" class="text-zinc-600 hover:text-red-500 text-[11px]" title="Видалити"><i class="fa-solid fa-trash"></i></button>
-                        `}
+                    <div class="flex justify-center items-center gap-3 mt-2 pt-2 border-t border-zinc-900">
+                        <button type="button" onclick="openAuditModal('${acc.id}')" class="text-zinc-500 hover:text-emerald-400 text-[11px] cursor-pointer" title="Коригувати баланс"><i class="fa-solid fa-pen-to-square pointer-events-none"></i> Ревізія</button>
+                        <button type="button" onclick="deleteAccount('${acc.id}')" class="text-zinc-500 hover:text-red-500 text-[11px] cursor-pointer" title="Видалити рахунок"><i class="fa-solid fa-trash pointer-events-none"></i></button>
                     </div>
                 `;
                 list.appendChild(card);
@@ -620,6 +624,11 @@
             const targetBlock = document.getElementById('target-acc-select');
             targetBlock.innerHTML = '';
 
+            if (!state.accounts || state.accounts.length === 0) {
+                sourceBlock.innerHTML = '<p class="col-span-2 text-[11px] text-zinc-500">Додайте рахунок для проведення операцій</p>';
+                return;
+            }
+
             state.accounts.forEach(acc => {
                 const isSelectedSrc = currentTx.sourceAcc === acc.id;
                 const srcBtn = document.createElement('button');
@@ -684,15 +693,18 @@
 
         function setNewAccType(type) {
             tempNewAccType = type;
-            ['card', 'cash', 'piggy'].forEach(t => {
-                const btn = document.getElementById(`btn-new-${t}`);
-                if (t === type) {
-                    btn.className = "py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white";
-                } else {
-                    btn.className = "py-1.5 rounded-lg text-xs font-bold bg-zinc-800 text-zinc-400";
-                }
-            });
+            const btnCard = document.getElementById('btn-new-card');
+            const btnCash = document.getElementById('btn-new-cash');
 
+            if (type === 'card') {
+                btnCard.className = "py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white transition";
+                btnCash.className = "py-2 rounded-lg text-xs font-bold bg-zinc-800 text-zinc-400 transition";
+            } else {
+                btnCash.className = "py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white transition";
+                btnCard.className = "py-2 rounded-lg text-xs font-bold bg-zinc-800 text-zinc-400 transition";
+            }
+
+            // Особливі умови округлення доступні лише для карткового рахунку
             const cardRules = document.getElementById('card-special-rules');
             if (type === 'card') {
                 cardRules.classList.remove('hidden');
@@ -713,11 +725,12 @@
             const currency = currencySelect.value;
 
             if (!name) {
-                alert('Вкажіть назву нового місця збереження!');
+                alert('Вкажіть назву рахунку!');
                 return;
             }
 
-            const roundEnabled = tempNewAccType === 'card' && document.getElementById('new-acc-round-enabled').checked;
+            const isCard = tempNewAccType === 'card';
+            const roundEnabled = isCard && document.getElementById('new-acc-round-enabled').checked;
             const roundStep = roundEnabled ? 10 : 0;
             const roundTargetId = roundEnabled ? (document.getElementById('new-acc-round-target').value || null) : null;
 
@@ -733,6 +746,10 @@
                 roundStep: roundStep,
                 roundTargetId: roundTargetId
             });
+
+            if (!currentTx.sourceAcc) {
+                currentTx.sourceAcc = id;
+            }
 
             if (balance > 0) {
                 const dateStr = new Date().toLocaleDateString('uk-UA', { hour: '2-digit', minute: '2-digit' });
@@ -752,10 +769,21 @@
         }
 
         function deleteAccount(id) {
-            if (confirm('Ви впевнені, що хочете видалити цей рахунок? Залишок коштів буде втрачено.')) {
+            const acc = state.accounts.find(a => a.id === id);
+            const accName = acc ? acc.label : 'цей рахунок';
+            if (confirm(`Видалити рахунок "${accName}"? Залишок коштів буде прибрано з обліку.`)) {
                 state.accounts = state.accounts.filter(a => a.id !== id);
+                state.accounts.forEach(a => {
+                    if (a.roundTargetId === id) {
+                        const fallback = state.accounts.find(t => t.type === 'piggy');
+                        a.roundTargetId = fallback ? fallback.id : null;
+                    }
+                });
                 if (currentTx.sourceAcc === id) {
                     currentTx.sourceAcc = state.accounts[0]?.id || null;
+                }
+                if (currentTx.targetAcc === id) {
+                    currentTx.targetAcc = null;
                 }
                 saveState();
             }
@@ -837,10 +865,9 @@
             }
         }
 
-        // Округлення залишку рахунку В МЕНШУ сторону до 10 з переказом різниці у накопичення
+        // Округлення залишку КАРТКОВОГО рахунку В МЕНШУ сторону до 10 з переказом різниці у накопичення
         function roundCardBalanceDownToTen(acc, dateStr, reasonPrefix = '↻ Округлення залишку') {
-            const isCardAccount = acc.type === 'card' || acc.id === 'card';
-            if (!isCardAccount || !acc.roundEnabled) return 0;
+            if (acc.type !== 'card' || !acc.roundEnabled) return 0;
 
             const step = acc.roundStep || 10;
             const currentBalance = Number(acc.balance) || 0;
@@ -1097,7 +1124,6 @@
             }
         }
 
-        // ЗАКРИТТЯ ДНЯ З ОКРУГЛЕННЯМ ЗАЛИШКУ ВНИЗ ДО 10
         function closeFinancialDay() {
             const dateStr = new Date().toLocaleDateString('uk-UA', { hour: '2-digit', minute: '2-digit' });
             let totalMoved = 0;
