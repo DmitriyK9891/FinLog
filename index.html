@@ -79,10 +79,10 @@
         <div id="chart-legend" class="mt-4 flex flex-wrap gap-2 justify-center text-[10px] text-zinc-400"></div>
     </section>
 
-    <!-- РАХУНКИ -->
+    <!-- РАХУНКИ ТА КОНВЕРТИ -->
     <section class="bg-zinc-900 p-4 rounded-2xl border border-zinc-800/80 mb-4">
         <div class="flex justify-between items-center mb-3">
-            <h3 class="text-xs font-bold text-zinc-400 uppercase tracking-wider"><i class="fa-solid fa-wallet mr-1.5 text-sky-400"></i> Рахунки та Сейфи</h3>
+            <h3 class="text-xs font-bold text-zinc-400 uppercase tracking-wider"><i class="fa-solid fa-wallet mr-1.5 text-sky-400"></i> Рахунки та Конверти</h3>
             <button onclick="openAccountModal()" class="text-emerald-500 hover:text-emerald-400 font-bold text-xs flex items-center">
                 <i class="fa-solid fa-plus mr-1"></i> Додати
             </button>
@@ -166,18 +166,18 @@
         <div id="tx-history" class="space-y-3 max-h-60 overflow-y-auto pr-1"></div>
     </section>
 
-    <!-- МОДАЛЬНЕ ВІКНО ДОДАВАННЯ РАХУНКУ -->
+    <!-- МОДАЛЬНЕ ВІКНО СТВОРЕННЯ / РЕДАГУВАННЯ РАХУНКУ -->
     <div id="account-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
-        <div class="bg-zinc-900 border border-zinc-800 w-full max-w-sm rounded-2xl p-5 space-y-4">
+        <div class="bg-zinc-900 border border-zinc-800 w-full max-w-sm rounded-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center border-b border-zinc-800 pb-2">
-                <h3 class="text-sm font-bold text-white uppercase tracking-wider">Новий рахунок</h3>
+                <h3 id="account-modal-title" class="text-sm font-bold text-white uppercase tracking-wider">Новий рахунок або Конверт</h3>
                 <button onclick="closeAccountModal()" class="text-zinc-500 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
             
             <div class="space-y-3">
-                <input type="text" id="new-acc-name" placeholder="Назва (напр. Картка Привату, Готівка)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl py-2 px-3 text-white text-sm focus:outline-none focus:border-emerald-500">
+                <input type="text" id="new-acc-name" placeholder="Назва (напр. Картка Приват24, Конверт, Готівка)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl py-2 px-3 text-white text-sm focus:outline-none focus:border-emerald-500">
                 
-                <div class="grid grid-cols-2 gap-2">
+                <div id="new-acc-initial-row" class="grid grid-cols-2 gap-2">
                     <input type="number" id="new-acc-balance" step="0.01" placeholder="Початковий баланс" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl py-2 px-3 text-white text-sm focus:outline-none">
                     <select id="new-acc-currency" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl py-2 px-3 text-white text-sm focus:outline-none">
                         <option value="₴">₴ (Гривня)</option>
@@ -187,26 +187,47 @@
                 </div>
                 
                 <div>
-                    <label class="text-[11px] text-zinc-500 block mb-1">Оберіть тип рахунку:</label>
-                    <div class="grid grid-cols-2 gap-2">
-                        <button type="button" onclick="setNewAccType('card')" id="btn-new-card" class="py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white transition">Картковий рахунок</button>
-                        <button type="button" onclick="setNewAccType('cash')" id="btn-new-cash" class="py-2 rounded-lg text-xs font-bold bg-zinc-800 text-zinc-400 transition">Готівка</button>
+                    <label class="text-[11px] text-zinc-500 block mb-1">Тип рахунку:</label>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button type="button" onclick="setNewAccType('card')" id="btn-new-card" class="py-2 rounded-lg text-[11px] font-bold bg-emerald-600 text-white transition">Картка</button>
+                        <button type="button" onclick="setNewAccType('envelope')" id="btn-new-envelope" class="py-2 rounded-lg text-[11px] font-bold bg-zinc-800 text-zinc-400 transition">Конверт</button>
+                        <button type="button" onclick="setNewAccType('cash')" id="btn-new-cash" class="py-2 rounded-lg text-[11px] font-bold bg-zinc-800 text-zinc-400 transition">Готівка / Сейф</button>
                     </div>
+                    <p id="acc-type-hint" class="text-[10px] text-zinc-400 mt-1.5 leading-relaxed">
+                        Картковий рахунок: підтримує індивідуальні умови «Автонакопичення» у вибраний Конверт (або може бути без автонакопичення для іншого банку).
+                    </p>
                 </div>
 
-                <!-- ОСОБЛИВІ УМОВИ ОКРУГЛЕННЯ ВИКЛЮЧНО ДЛЯ КАРТКОВИХ РАХУНКІВ -->
+                <!-- АВТОНАКОПИЧЕННЯ ВИКЛЮЧНО ДЛЯ КАРТКОВИХ РАХУНКІВ -->
                 <div id="card-special-rules" class="bg-zinc-950/70 p-3 rounded-xl border border-zinc-800/80 space-y-2.5">
+                    <div class="text-[11px] font-bold text-amber-400 uppercase tracking-wider">Автонакопичення картки</div>
+
                     <label class="flex items-center justify-between cursor-pointer text-xs text-zinc-200">
-                        <span><i class="fa-solid fa-coins text-amber-400 mr-1.5"></i> Округлення залишку вниз до 10</span>
-                        <input type="checkbox" id="new-acc-round-enabled" onchange="toggleRoundTargetSelect()" class="accent-emerald-500 w-4 h-4 rounded">
+                        <span>1. Округлення залишку (до 10.00 грн)</span>
+                        <input type="checkbox" id="rule-round-balance" onchange="onCardRulesToggle()" class="accent-emerald-500 w-4 h-4 rounded">
                     </label>
 
-                    <div id="round-options-box" class="hidden space-y-2 pt-1 border-t border-zinc-800/60">
+                    <label class="flex items-center justify-between cursor-pointer text-xs text-zinc-200">
+                        <span>2. Від надходжень (20% від надходження)</span>
+                        <input type="checkbox" id="rule-income-20" onchange="onCardRulesToggle()" class="accent-emerald-500 w-4 h-4 rounded">
+                    </label>
+
+                    <label class="flex items-center justify-between cursor-pointer text-xs text-zinc-200">
+                        <span>3. Від витрат (округлення решти до 10.00 грн)</span>
+                        <input type="checkbox" id="rule-expense-round10" onchange="onCardRulesToggle()" class="accent-emerald-500 w-4 h-4 rounded">
+                    </label>
+
+                    <div id="round-options-box" class="hidden space-y-2 pt-2 border-t border-zinc-800/60">
                         <div>
-                            <span class="text-[10px] text-zinc-500 block mb-0.5">Рахунок накопичення (Скарбничка / Конверт):</span>
+                            <span class="text-[10px] text-zinc-400 block mb-0.5">Цільовий Конверт для накопичень:</span>
                             <select id="new-acc-round-target" class="w-full bg-zinc-900 border border-zinc-800 rounded-lg py-1.5 px-2 text-xs text-white focus:outline-none"></select>
                         </div>
                     </div>
+                </div>
+
+                <!-- ПІДТВЕРДЖЕННЯ ДЛЯ ГОТІВКИ / СЕЙФА -->
+                <div id="cash-no-auto-box" class="hidden bg-zinc-950/50 p-2.5 rounded-xl border border-zinc-800/60 text-[11px] text-zinc-400">
+                    <i class="fa-solid fa-check text-emerald-400 mr-1"></i> Готівка / Сейф: автоматичні округлення та відрахування вимкнені.
                 </div>
 
                 <div>
@@ -215,8 +236,8 @@
                 </div>
             </div>
 
-            <button onclick="createNewAccount()" class="w-full bg-emerald-600 text-white font-bold py-2.5 rounded-xl text-xs uppercase tracking-wider">
-                Створити рахунок
+            <button id="account-modal-submit" onclick="submitAccountModal()" class="w-full bg-emerald-600 text-white font-bold py-2.5 rounded-xl text-xs uppercase tracking-wider">
+                Створити
             </button>
         </div>
     </div>
@@ -272,13 +293,46 @@
     </div>
 
     <script>
-        const availableIcons = ['💳', '💵', '🏦', '🔑', '💼', '🐷', '📦', '🏠', '📈', '🛍️', '☕', '🍔', '🚗', '🛒', '✈️', '🎮', '🧸', '🔋', '✉️'];
+        const availableIcons = ['💳', '✉️', '💵', '🏦', '🔑', '💼', '🐷', '📦', '🏠', '📈', '🛍️', '☕', '🍔', '🚗', '🛒', '✈️', '🎮', '🧸', '🔋'];
+
+        function defaultAutoSave(enabled = false, targetId = null) {
+            return {
+                roundBalance10: Boolean(enabled),
+                income20Percent: Boolean(enabled),
+                expenseRound10: Boolean(enabled),
+                targetId: targetId || null
+            };
+        }
 
         let state = JSON.parse(localStorage.getItem('finlog_state')) || {
             accounts: [
-                { id: 'card', label: 'Картка', balance: 0, currency: '₴', type: 'card', icon: '💳', roundEnabled: true, roundStep: 10, roundTargetId: 'piggy' },
-                { id: 'cash', label: 'Готівка', balance: 0, currency: '₴', type: 'cash', icon: '💵' },
-                { id: 'piggy', label: 'Скарбничка', balance: 0, currency: '₴', type: 'piggy', icon: '🐷' }
+                {
+                    id: 'card_privat',
+                    label: 'Картка',
+                    balance: 0,
+                    currency: '₴',
+                    type: 'card',
+                    icon: '💳',
+                    autoSave: { roundBalance10: true, income20Percent: true, expenseRound10: true, targetId: 'envelope_main' }
+                },
+                {
+                    id: 'envelope_main',
+                    label: 'Конверт',
+                    balance: 0,
+                    currency: '₴',
+                    type: 'envelope',
+                    icon: '✉️',
+                    autoSave: defaultAutoSave(false, null)
+                },
+                {
+                    id: 'cash_main',
+                    label: 'Готівка',
+                    balance: 0,
+                    currency: '₴',
+                    type: 'cash',
+                    icon: '💵',
+                    autoSave: defaultAutoSave(false, null)
+                }
             ],
             history: [],
             presets: [
@@ -296,6 +350,7 @@
             targetAcc: null
         };
 
+        let editingAccountId = null;
         let tempNewAccType = 'card';
         let tempSelectedAccIcon = '💳';
         let tempSelectedPresetIcon = '☕';
@@ -304,28 +359,58 @@
         let expenseChart = null;
         let auditAccId = null;
 
+        function isEnvelopeAccount(acc) {
+            if (!acc) return false;
+            if (acc.type === 'envelope' || acc.type === 'piggy' || acc.id === 'piggy') return true;
+            const lower = (acc.label || '').toLowerCase();
+            return lower.includes('конверт') || lower.includes('скарбнич');
+        }
+
+        function normalizeAccount(acc, defaultEnvelopeId) {
+            if (!acc.currency) acc.currency = '₴';
+            acc.balance = Number(acc.balance) || 0;
+
+            if (isEnvelopeAccount(acc)) {
+                acc.type = 'envelope';
+                acc.autoSave = defaultAutoSave(false, null);
+                return acc;
+            }
+
+            if (acc.type === 'card' || acc.id === 'card' || acc.id === 'card_privat') {
+                acc.type = 'card';
+                const legacyRound = Boolean(acc.roundEnabled);
+                const prev = acc.autoSave || {};
+                acc.autoSave = {
+                    roundBalance10: prev.roundBalance10 !== undefined ? Boolean(prev.roundBalance10) : legacyRound,
+                    income20Percent: prev.income20Percent !== undefined ? Boolean(prev.income20Percent) : false,
+                    expenseRound10: prev.expenseRound10 !== undefined ? Boolean(prev.expenseRound10) : legacyRound,
+                    targetId: prev.targetId || acc.roundTargetId || defaultEnvelopeId || null
+                };
+                return acc;
+            }
+
+            acc.type = 'cash';
+            acc.autoSave = defaultAutoSave(false, null);
+            return acc;
+        }
+
+        function hasAnyAutoRule(acc) {
+            if (!acc || acc.type !== 'card' || !acc.autoSave) return false;
+            return Boolean(acc.autoSave.roundBalance10 || acc.autoSave.income20Percent || acc.autoSave.expenseRound10);
+        }
+
+        function getTargetEnvelope(acc) {
+            if (!acc || !acc.autoSave) return null;
+            if (acc.autoSave.targetId) {
+                const found = state.accounts.find(a => a.id === acc.autoSave.targetId && a.type === 'envelope');
+                if (found) return found;
+            }
+            return state.accounts.find(a => a.type === 'envelope') || null;
+        }
+
         window.onload = function() {
-            const defaultTarget = state.accounts.find(a => a.id === 'piggy' || a.type === 'piggy');
-
-            state.accounts.forEach(acc => {
-                if (!acc.currency) acc.currency = '₴';
-                acc.balance = Number(acc.balance) || 0;
-
-                if (acc.id === 'card') {
-                    acc.type = 'card';
-                    if (acc.roundEnabled === undefined || acc.roundEnabled === null) {
-                        acc.roundEnabled = true;
-                    }
-                    if (!acc.roundStep) acc.roundStep = 10;
-                    if (!acc.roundTargetId && defaultTarget) acc.roundTargetId = defaultTarget.id;
-                } else if (acc.type === 'card' && acc.roundEnabled === undefined) {
-                    acc.roundEnabled = false;
-                } else if (acc.type === 'cash') {
-                    acc.roundEnabled = false;
-                    acc.roundStep = 0;
-                    acc.roundTargetId = null;
-                }
-            });
+            const firstEnv = state.accounts.find(a => isEnvelopeAccount(a));
+            state.accounts.forEach(acc => normalizeAccount(acc, firstEnv?.id || null));
 
             if (!state.debts) state.debts = [];
             state.debts.forEach((d, idx) => {
@@ -450,6 +535,22 @@
             }
         }
 
+        function highlightIconInPicker(pickerSelector, icon, activeBorderClass) {
+            const buttons = document.querySelectorAll(`${pickerSelector} button`);
+            let matched = false;
+            buttons.forEach(b => {
+                b.classList.remove('border-emerald-500', 'border-yellow-500');
+                if (!b.classList.contains('border-zinc-800')) b.classList.add('border-zinc-800');
+                if (b.innerText === icon) {
+                    b.classList.replace('border-zinc-800', activeBorderClass);
+                    matched = true;
+                }
+            });
+            if (!matched && buttons[0]) {
+                buttons[0].classList.replace('border-zinc-800', activeBorderClass);
+            }
+        }
+
         function buildEmojiPickers() {
             const accList = document.getElementById('account-emoji-list');
             accList.innerHTML = '';
@@ -460,12 +561,11 @@
                 btn.onclick = (e) => {
                     e.preventDefault();
                     tempSelectedAccIcon = icon;
-                    document.querySelectorAll('#account-emoji-list button').forEach(b => b.classList.replace('border-emerald-500', 'border-zinc-800'));
-                    btn.classList.replace('border-zinc-800', 'border-emerald-500');
+                    highlightIconInPicker('#account-emoji-list', icon, 'border-emerald-500');
                 };
                 accList.appendChild(btn);
             });
-            accList.children[0]?.classList.replace('border-zinc-800', 'border-emerald-500');
+            highlightIconInPicker('#account-emoji-list', tempSelectedAccIcon, 'border-emerald-500');
 
             const presetList = document.getElementById('preset-emoji-list');
             presetList.innerHTML = '';
@@ -476,26 +576,28 @@
                 btn.onclick = (e) => {
                     e.preventDefault();
                     tempSelectedPresetIcon = icon;
-                    document.querySelectorAll('#preset-emoji-list button').forEach(b => b.classList.replace('border-yellow-500', 'border-zinc-800'));
-                    btn.classList.replace('border-zinc-800', 'border-yellow-500');
+                    highlightIconInPicker('#preset-emoji-list', icon, 'border-yellow-500');
                 };
                 presetList.appendChild(btn);
             });
-            presetList.children[10]?.classList.replace('border-zinc-800', 'border-yellow-500');
+            highlightIconInPicker('#preset-emoji-list', tempSelectedPresetIcon, 'border-yellow-500');
         }
 
-        function toggleAccountRounding(accId) {
-            const acc = state.accounts.find(a => a.id === accId);
-            if (!acc || acc.type !== 'card') return;
-            acc.roundEnabled = !acc.roundEnabled;
-            if (acc.roundEnabled) {
-                acc.roundStep = 10;
-                if (!acc.roundTargetId) {
-                    const target = state.accounts.find(a => a.id === 'piggy' || a.type === 'piggy');
-                    if (target) acc.roundTargetId = target.id;
-                }
+        function formatCardRulesSummary(acc) {
+            if (!acc || acc.type !== 'card' || !acc.autoSave) return '';
+            const rules = [];
+            if (acc.autoSave.roundBalance10) rules.push('залишок до 10');
+            if (acc.autoSave.income20Percent) rules.push('20% надходжень');
+            if (acc.autoSave.expenseRound10) rules.push('витрати до 10');
+
+            const target = getTargetEnvelope(acc);
+            const targetName = target ? ` → ${target.label}` : '';
+
+            if (rules.length === 0) {
+                return `<button type="button" onclick="openEditAccountModal('${acc.id}')" class="text-[9px] text-zinc-500 hover:text-zinc-300 block mx-auto mt-1" title="Налаштувати автонакопичення">+ автонакопичення</button>`;
             }
-            saveState();
+
+            return `<button type="button" onclick="openEditAccountModal('${acc.id}')" class="text-[9px] text-amber-400 hover:text-amber-300 block mx-auto mt-1 bg-amber-950/30 px-2 py-0.5 rounded-full border border-amber-800/40 truncate max-w-full" title="Натисніть, щоб змінити правила">↻ ${rules.join(' • ')}${targetName}</button>`;
         }
 
         function renderAccounts() {
@@ -503,7 +605,7 @@
             list.innerHTML = '';
 
             if (!state.accounts || state.accounts.length === 0) {
-                list.innerHTML = '<p class="col-span-2 text-xs text-zinc-500 text-center py-3">Немає доданих рахунків</p>';
+                list.innerHTML = '<p class="col-span-2 text-xs text-zinc-500 text-center py-3">Немає доданих рахунків або конвертів</p>';
             }
             
             const currencyTotals = {};
@@ -512,11 +614,13 @@
                 const cur = acc.currency || '₴';
                 currencyTotals[cur] = (currencyTotals[cur] || 0) + acc.balance;
 
-                let roundBadge = '';
+                let statusBadge = '';
                 if (acc.type === 'card') {
-                    roundBadge = acc.roundEnabled
-                        ? `<button type="button" onclick="toggleAccountRounding('${acc.id}')" class="text-[9px] text-amber-400 hover:text-amber-300 block mx-auto mt-1 bg-amber-950/30 px-2 py-0.5 rounded-full border border-amber-800/40" title="Натисніть, щоб вимкнути">↻ вниз до ${acc.roundStep || 10}</button>`
-                        : `<button type="button" onclick="toggleAccountRounding('${acc.id}')" class="text-[9px] text-zinc-500 hover:text-zinc-300 block mx-auto mt-1" title="Натисніть, щоб увімкнути">+ округлення</button>`;
+                    statusBadge = formatCardRulesSummary(acc);
+                } else if (acc.type === 'envelope') {
+                    statusBadge = `<span class="text-[9px] text-emerald-400/90 block mx-auto mt-1 bg-emerald-950/25 px-2 py-0.5 rounded-full border border-emerald-900/40">Конверт • накопичення</span>`;
+                } else {
+                    statusBadge = `<span class="text-[9px] text-zinc-500 block mx-auto mt-1">Готівка • без автонакопичень</span>`;
                 }
 
                 const card = document.createElement('div');
@@ -525,11 +629,12 @@
                     <div>
                         <span class="text-[11px] text-zinc-400 block mb-1">${acc.icon} ${acc.label}</span>
                         <span class="text-base font-bold text-white">${acc.balance.toFixed(2)}</span> <span class="text-xs text-zinc-400">${cur}</span>
-                        ${roundBadge}
+                        ${statusBadge}
                     </div>
-                    <div class="flex justify-center items-center gap-3 mt-2 pt-2 border-t border-zinc-900">
+                    <div class="flex justify-center items-center gap-2.5 mt-2 pt-2 border-t border-zinc-900">
+                        <button type="button" onclick="openEditAccountModal('${acc.id}')" class="text-zinc-500 hover:text-amber-400 text-[11px] cursor-pointer" title="Налаштування рахунку"><i class="fa-solid fa-sliders pointer-events-none"></i></button>
                         <button type="button" onclick="openAuditModal('${acc.id}')" class="text-zinc-500 hover:text-emerald-400 text-[11px] cursor-pointer" title="Коригувати баланс"><i class="fa-solid fa-pen-to-square pointer-events-none"></i> Ревізія</button>
-                        <button type="button" onclick="deleteAccount('${acc.id}')" class="text-zinc-500 hover:text-red-500 text-[11px] cursor-pointer" title="Видалити рахунок"><i class="fa-solid fa-trash pointer-events-none"></i></button>
+                        <button type="button" onclick="deleteAccount('${acc.id}')" class="text-zinc-500 hover:text-red-500 text-[11px] cursor-pointer" title="Видалити"><i class="fa-solid fa-trash pointer-events-none"></i></button>
                     </div>
                 `;
                 list.appendChild(card);
@@ -656,24 +761,36 @@
             });
         }
 
-        function populateRoundTargets() {
+        function populateRoundTargets(selectedTargetId = null) {
             const select = document.getElementById('new-acc-round-target');
             select.innerHTML = '';
-            const targets = state.accounts.filter(a => a.type === 'piggy' || a.id === 'piggy');
-            const pool = targets.length > 0 ? targets : state.accounts;
-            pool.forEach(acc => {
+            const envelopes = state.accounts.filter(a => a.type === 'envelope');
+
+            if (envelopes.length === 0) {
+                const opt = document.createElement('option');
+                opt.value = '';
+                opt.innerText = 'Спочатку створіть Конверт';
+                select.appendChild(opt);
+                return;
+            }
+
+            envelopes.forEach(acc => {
                 const opt = document.createElement('option');
                 opt.value = acc.id;
                 opt.innerText = `${acc.icon} ${acc.label}`;
+                if (selectedTargetId && selectedTargetId === acc.id) opt.selected = true;
                 select.appendChild(opt);
             });
         }
 
-        function toggleRoundTargetSelect() {
-            const enabled = document.getElementById('new-acc-round-enabled').checked;
+        function onCardRulesToggle() {
+            const r1 = document.getElementById('rule-round-balance').checked;
+            const r2 = document.getElementById('rule-income-20').checked;
+            const r3 = document.getElementById('rule-expense-round10').checked;
             const box = document.getElementById('round-options-box');
-            if (enabled) {
-                populateRoundTargets();
+
+            if (r1 || r2 || r3) {
+                populateRoundTargets(document.getElementById('new-acc-round-target').value);
                 box.classList.remove('hidden');
             } else {
                 box.classList.add('hidden');
@@ -681,57 +798,128 @@
         }
 
         function openAccountModal() {
-            setNewAccType('card');
-            document.getElementById('new-acc-round-enabled').checked = false;
+            editingAccountId = null;
+            tempSelectedAccIcon = '💳';
+            document.getElementById('account-modal-title').innerText = 'Новий рахунок або Конверт';
+            document.getElementById('account-modal-submit').innerText = 'Створити';
+            document.getElementById('new-acc-initial-row').classList.remove('hidden');
+            document.getElementById('new-acc-name').value = '';
+            document.getElementById('new-acc-balance').value = '';
+            document.getElementById('new-acc-currency').value = '₴';
+            document.getElementById('rule-round-balance').checked = false;
+            document.getElementById('rule-income-20').checked = false;
+            document.getElementById('rule-expense-round10').checked = false;
             document.getElementById('round-options-box').classList.add('hidden');
+            highlightIconInPicker('#account-emoji-list', tempSelectedAccIcon, 'border-emerald-500');
+            setNewAccType('card');
+            document.getElementById('account-modal').classList.remove('hidden');
+        }
+
+        function openEditAccountModal(accId) {
+            const acc = state.accounts.find(a => a.id === accId);
+            if (!acc) return;
+
+            editingAccountId = acc.id;
+            tempSelectedAccIcon = acc.icon || '💳';
+            document.getElementById('account-modal-title').innerText = 'Налаштування';
+            document.getElementById('account-modal-submit').innerText = 'Зберегти зміни';
+            document.getElementById('new-acc-initial-row').classList.add('hidden');
+            document.getElementById('new-acc-name').value = acc.label;
+
+            const auto = acc.autoSave || defaultAutoSave(false, null);
+            document.getElementById('rule-round-balance').checked = Boolean(auto.roundBalance10);
+            document.getElementById('rule-income-20').checked = Boolean(auto.income20Percent);
+            document.getElementById('rule-expense-round10').checked = Boolean(auto.expenseRound10);
+
+            highlightIconInPicker('#account-emoji-list', tempSelectedAccIcon, 'border-emerald-500');
+            setNewAccType(acc.type || 'card');
+            populateRoundTargets(auto.targetId);
+            onCardRulesToggle();
+
             document.getElementById('account-modal').classList.remove('hidden');
         }
 
         function closeAccountModal() {
             document.getElementById('account-modal').classList.add('hidden');
+            editingAccountId = null;
         }
 
         function setNewAccType(type) {
             tempNewAccType = type;
             const btnCard = document.getElementById('btn-new-card');
+            const btnEnvelope = document.getElementById('btn-new-envelope');
             const btnCash = document.getElementById('btn-new-cash');
-
-            if (type === 'card') {
-                btnCard.className = "py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white transition";
-                btnCash.className = "py-2 rounded-lg text-xs font-bold bg-zinc-800 text-zinc-400 transition";
-            } else {
-                btnCash.className = "py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white transition";
-                btnCard.className = "py-2 rounded-lg text-xs font-bold bg-zinc-800 text-zinc-400 transition";
-            }
-
+            const hint = document.getElementById('acc-type-hint');
             const cardRules = document.getElementById('card-special-rules');
+            const cashBox = document.getElementById('cash-no-auto-box');
+
+            btnCard.className = "py-2 rounded-lg text-[11px] font-bold bg-zinc-800 text-zinc-400 transition";
+            btnEnvelope.className = "py-2 rounded-lg text-[11px] font-bold bg-zinc-800 text-zinc-400 transition";
+            btnCash.className = "py-2 rounded-lg text-[11px] font-bold bg-zinc-800 text-zinc-400 transition";
+
             if (type === 'card') {
+                btnCard.className = "py-2 rounded-lg text-[11px] font-bold bg-emerald-600 text-white transition";
+                hint.innerText = "Картковий рахунок: можна задати умови автонакопичення у вибраний Конверт або залишити без них (наприклад, для іншого банку).";
                 cardRules.classList.remove('hidden');
-            } else {
+                cashBox.classList.add('hidden');
+                onCardRulesToggle();
+            } else if (type === 'envelope') {
+                btnEnvelope.className = "py-2 rounded-lg text-[11px] font-bold bg-emerald-600 text-white transition";
+                hint.innerText = "Конверт (накопичення): накопичує кошти з округлень, відрахувань або переказів; у будь-який момент кошти можна переказати на картку.";
                 cardRules.classList.add('hidden');
-                document.getElementById('new-acc-round-enabled').checked = false;
-                document.getElementById('round-options-box').classList.add('hidden');
+                cashBox.classList.add('hidden');
+            } else {
+                btnCash.className = "py-2 rounded-lg text-[11px] font-bold bg-emerald-600 text-white transition";
+                hint.innerText = "Готівка / Сейф: готівкові кошти без будь-яких автоматичних округлень та відрахувань.";
+                cardRules.classList.add('hidden');
+                cashBox.classList.remove('hidden');
             }
         }
 
-        function createNewAccount() {
+        function submitAccountModal() {
             const nameInput = document.getElementById('new-acc-name');
-            const balanceInput = document.getElementById('new-acc-balance');
-            const currencySelect = document.getElementById('new-acc-currency');
-            
             const name = nameInput.value.trim();
-            const balance = parseFloat(balanceInput.value) || 0;
-            const currency = currencySelect.value;
 
             if (!name) {
-                alert('Вкажіть назву рахунку!');
+                alert('Вкажіть назву!');
                 return;
             }
 
             const isCard = tempNewAccType === 'card';
-            const roundEnabled = isCard && document.getElementById('new-acc-round-enabled').checked;
-            const roundStep = roundEnabled ? 10 : 0;
-            const roundTargetId = roundEnabled ? (document.getElementById('new-acc-round-target').value || null) : null;
+            const r1 = isCard && document.getElementById('rule-round-balance').checked;
+            const r2 = isCard && document.getElementById('rule-income-20').checked;
+            const r3 = isCard && document.getElementById('rule-expense-round10').checked;
+            const anyRule = r1 || r2 || r3;
+            const targetId = anyRule ? (document.getElementById('new-acc-round-target').value || null) : null;
+
+            if (anyRule && !targetId) {
+                alert('Оберіть або створіть цільовий Конверт для автонакопичення!');
+                return;
+            }
+
+            const autoSaveData = {
+                roundBalance10: r1,
+                income20Percent: r2,
+                expenseRound10: r3,
+                targetId: targetId
+            };
+
+            if (editingAccountId) {
+                const acc = state.accounts.find(a => a.id === editingAccountId);
+                if (!acc) return;
+                acc.label = name;
+                acc.type = tempNewAccType;
+                acc.icon = tempSelectedAccIcon;
+                acc.autoSave = isCard ? autoSaveData : defaultAutoSave(false, null);
+                closeAccountModal();
+                saveState();
+                return;
+            }
+
+            const balanceInput = document.getElementById('new-acc-balance');
+            const currencySelect = document.getElementById('new-acc-currency');
+            const balance = parseFloat(balanceInput.value) || 0;
+            const currency = currencySelect.value;
 
             const id = 'acc_' + Date.now();
             state.accounts.push({
@@ -741,9 +929,7 @@
                 currency: currency,
                 type: tempNewAccType,
                 icon: tempSelectedAccIcon,
-                roundEnabled: roundEnabled,
-                roundStep: roundStep,
-                roundTargetId: roundTargetId
+                autoSave: isCard ? autoSaveData : defaultAutoSave(false, null)
             });
 
             if (!currentTx.sourceAcc) {
@@ -756,13 +942,11 @@
                     type: 'income',
                     amount: balance,
                     account: id,
-                    comment: `🏦 Створення рахунку "${name}" з початковим балансом`,
+                    comment: `🏦 Створення "${name}" з початковим балансом`,
                     date: dateStr
                 });
             }
 
-            nameInput.value = '';
-            balanceInput.value = '';
             closeAccountModal();
             saveState();
         }
@@ -770,12 +954,12 @@
         function deleteAccount(id) {
             const acc = state.accounts.find(a => a.id === id);
             const accName = acc ? acc.label : 'цей рахунок';
-            if (confirm(`Видалити рахунок "${accName}"? Залишок коштів буде прибрано з обліку.`)) {
+            if (confirm(`Видалити "${accName}"? Залишок коштів буде прибрано з обліку.`)) {
                 state.accounts = state.accounts.filter(a => a.id !== id);
+                const fallbackEnv = state.accounts.find(t => t.type === 'envelope');
                 state.accounts.forEach(a => {
-                    if (a.roundTargetId === id) {
-                        const fallback = state.accounts.find(t => t.type === 'piggy');
-                        a.roundTargetId = fallback ? fallback.id : null;
+                    if (a.autoSave && a.autoSave.targetId === id) {
+                        a.autoSave.targetId = fallbackEnv ? fallbackEnv.id : null;
                     }
                 });
                 if (currentTx.sourceAcc === id) {
@@ -864,34 +1048,45 @@
             }
         }
 
-        function roundCardBalanceDownToTen(acc, dateStr, reasonPrefix = '↻ Округлення залишку') {
-            if (acc.type !== 'card' || !acc.roundEnabled) return 0;
+        function transferToEnvelope(srcAcc, amount, dateStr, note) {
+            if (!srcAcc || srcAcc.type !== 'card') return 0;
+            const env = getTargetEnvelope(srcAcc);
+            if (!env || env.id === srcAcc.id) return 0;
 
-            const step = acc.roundStep || 10;
-            const currentBalance = Number(acc.balance) || 0;
-            const roundedDown = Math.floor(currentBalance / step) * step;
-            const remainder = +(currentBalance - roundedDown).toFixed(2);
+            const safeAmount = Math.min(Number(srcAcc.balance) || 0, +(Number(amount) || 0));
+            if (safeAmount <= 0) return 0;
 
-            if (remainder <= 0) return 0;
-
-            const targetAcc = state.accounts.find(a => a.id === acc.roundTargetId)
-                || state.accounts.find(a => a.id === 'piggy' || a.type === 'piggy');
-
-            if (!targetAcc || targetAcc.id === acc.id) return 0;
-
-            acc.balance = +roundedDown.toFixed(2);
-            targetAcc.balance = +(Number(targetAcc.balance) + remainder).toFixed(2);
+            srcAcc.balance = +(srcAcc.balance - safeAmount).toFixed(2);
+            env.balance = +(env.balance + safeAmount).toFixed(2);
 
             state.history.unshift({
                 type: 'transfer',
-                amount: remainder,
-                source: acc.label,
-                target: targetAcc.label,
-                comment: `${reasonPrefix}: ${acc.label} → ${targetAcc.label} (${remainder.toFixed(2)} ${acc.currency})`,
+                amount: safeAmount,
+                source: srcAcc.label,
+                target: env.label,
+                comment: `${note}: ${srcAcc.label} → ${env.label} (${safeAmount.toFixed(2)} ${srcAcc.currency})`,
                 date: dateStr
             });
 
-            return remainder;
+            return safeAmount;
+        }
+
+        // Умова 1 та 3: округлення балансу картки вниз до 10.00 грн у Конверт
+        function applyRoundToTen(acc, dateStr, labelText) {
+            if (!acc || acc.type !== 'card' || !acc.autoSave) return 0;
+            const currentBalance = Number(acc.balance) || 0;
+            const roundedDown = Math.floor(currentBalance / 10) * 10;
+            const remainder = +(currentBalance - roundedDown).toFixed(2);
+            if (remainder <= 0) return 0;
+            return transferToEnvelope(acc, remainder, dateStr, labelText);
+        }
+
+        // Умова 2: 20% від надходження на картку у Конверт
+        function applyIncomeAllocation20(acc, incomeAmount, dateStr) {
+            if (!acc || acc.type !== 'card' || !acc.autoSave || !acc.autoSave.income20Percent) return 0;
+            const part20 = +(incomeAmount * 0.2).toFixed(2);
+            if (part20 <= 0) return 0;
+            return transferToEnvelope(acc, part20, dateStr, '📥 Автонакопичення 20% з надходження');
         }
 
         function processTransaction() {
@@ -927,7 +1122,10 @@
                     comment: commentInput.value.trim() || 'Витрата',
                     date: dateStr
                 });
-                roundCardBalanceDownToTen(srcAcc, dateStr);
+
+                if (srcAcc.type === 'card' && srcAcc.autoSave && srcAcc.autoSave.expenseRound10) {
+                    applyRoundToTen(srcAcc, dateStr, '↻ Округлення решти витрати до 10');
+                }
             } else if (currentTx.type === 'income') {
                 srcAcc.balance = +(srcAcc.balance + amount).toFixed(2);
                 state.history.unshift({
@@ -937,6 +1135,8 @@
                     comment: commentInput.value.trim() || 'Надходження',
                     date: dateStr
                 });
+
+                applyIncomeAllocation20(srcAcc, amount, dateStr);
             } else if (currentTx.type === 'transfer') {
                 if (!currentTx.targetAcc) {
                     alert('Оберіть рахунок для отримувача!');
@@ -1127,12 +1327,14 @@
             let totalMoved = 0;
 
             state.accounts.forEach(acc => {
-                totalMoved = +(totalMoved + roundCardBalanceDownToTen(acc, dateStr, '🌙 Закриття дня')).toFixed(2);
+                if (acc.type === 'card' && acc.autoSave && acc.autoSave.roundBalance10) {
+                    totalMoved = +(totalMoved + applyRoundToTen(acc, dateStr, '🌙 Закриття дня (округлення залишку до 10)')).toFixed(2);
+                }
             });
 
             saveState();
             alert(totalMoved > 0
-                ? `Фінансовий день закрито! Округлено вниз та переведено на накопичення: ${totalMoved.toFixed(2)} ₴.`
+                ? `Фінансовий день закрито! Переведено в Конверт за округленням залишку: ${totalMoved.toFixed(2)} ₴.`
                 : 'Фінансовий день успішно зафіксовано!'
             );
         }
@@ -1158,6 +1360,8 @@
                         const parsed = JSON.parse(re.target.result);
                         if (parsed.accounts && parsed.history) {
                             state = parsed;
+                            const firstEnv = state.accounts.find(a => isEnvelopeAccount(a));
+                            state.accounts.forEach(acc => normalizeAccount(acc, firstEnv?.id || null));
                             saveState();
                             alert('Дані успішно імпортовано!');
                         }
